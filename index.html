@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.crossref.org ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#101522">
   <title>Thaker Su</title>
 </head>
@@ -41,9 +41,9 @@
   <dialog id="settings">
     <form id="profile">
       <h2 data-i="settings"></h2>
-      <label><span data-i="endpoint"></span><input id="endpoint" type="url" placeholder="https://…workers.dev"></label>
-      <label id="passwordLabel"><span data-i="password"></span><input id="password" type="password" autocomplete="current-password"></label>
-      <div class="toolbar"><button id="login" class="primary" type="button" data-i="login"></button><button id="logout" type="button" data-i="logout" hidden></button></div>
+      <label><span data-i="api_key"></span><input id="apiKey" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" dir="ltr"></label>
+      <small data-i="local_key_help"></small>
+      <div class="toolbar"><button id="loadModels" class="primary" type="button" data-i="load_models"></button><button id="clearKey" type="button" data-i="clear_key" hidden></button></div>
       <p id="account" role="status"></p>
       <label><span data-i="model"></span><select id="model"></select></label>
       <label><span data-i="student"></span><input id="student" autocomplete="name"></label>

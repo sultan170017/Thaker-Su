@@ -1,10 +1,8 @@
-import { api } from './state.js';
+import { generateContent } from './gemini.js';
 import { sourceParts, verifyCitation, hasSourceWording } from './documents.js';
 
 export async function generate(model, prompt, parts = [], structured = true) {
-  const { answer } = await api('generate', {
-    method: 'POST', body: { model, structured, parts: [{ text: prompt }, ...parts] }
-  });
+  const answer = await generateContent(model, [{ text: prompt }, ...parts], structured);
   if (!structured) return answer;
   try { return JSON.parse(answer); }
   catch { throw new Error('invalid_response'); }

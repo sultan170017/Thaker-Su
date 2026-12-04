@@ -23,8 +23,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: npm run build
-        env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -53,7 +51,7 @@ jobs:
           path: Thaker-Su.apk
 
   pages:
-    if: github.ref == 'refs/heads/main' && vars.DEPLOY_V2 == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [site, android]
     runs-on: ubuntu-latest
     permissions:
@@ -63,9 +61,5 @@ jobs:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
-      - name: Require the configured backend
-        run: test -n "$VITE_API_URL"
-        env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
       - uses: actions/deploy-pages@v4
         id: publish

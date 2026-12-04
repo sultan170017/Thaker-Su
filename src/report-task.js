@@ -1,6 +1,22 @@
 import { sourceParts } from './documents.js';
 import { generate } from './tasks.js';
-import { api } from './state.js';
+async function lookupReference(doi) {
+  const response = await fetch('https://api.crossref.org/works/' + encodeURIComponent(doi), {
+    credentials: 'omit',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer'
+  });
+  if (!response.ok) return null;
+  const item = (await response.json()).message;
+  if (item?.DOI?.toLowerCase() !== doi.toLowerCase() || !item.title?.[0]) return null;
+  return {
+    title: item.title[0],
+    authors: (item.author || []).slice(0, 20).map(person => [person.family, person.given].filter(Boolean).join(', ')).filter(Boolean),
+    year: item.published?.['date-parts']?.[0]?.[0] || null,
+    journal: item['container-title']?.[0] || '',
+    url: 'https://doi.org/' + item.DOI.split('/').map(encodeURIComponent).join('/')
+  };
+}
 
 async function referencesFor(files, draft, analysis) {
   const rules = analysis.requirements.map(item => item.rule).join(' ');
@@ -14,7 +30,7 @@ async function referencesFor(files, draft, analysis) {
     const document = [file.name, ...file.pages.map(page => page.text)].join(' ');
     const dois = [...new Set(Array.from(document.matchAll(/(?:https?:\/\/(?:dx\.)?doi\.org\/|\bdoi\s*:\s*)(10\.\d{4,9}\/[-A-Za-z0-9._;()/:+]+)/gi),
       match => match[1].replace(/[.;,]+$/, '')))].slice(0, 3);
-    const candidates = await Promise.all(dois.map(doi => api('reference?doi=' + encodeURIComponent(doi)).catch(() => null)));
+    const candidates = await Promise.all(dois.map(doi => lookupReference(doi).catch(() => null)));
     const normalized = document.normalize('NFKC').replace(/\s+/g, ' ').toLowerCase();
     const verified = candidates.find(item => item && normalized.includes(item.title.normalize('NFKC').replace(/\s+/g, ' ').toLowerCase()));
     const label = numbered ? String(index + 1) : file.id;

@@ -5,28 +5,25 @@ import { PDFDocument, rgb } from 'pdf-lib';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import JSZip from 'jszip';
-import { environment, listen, password } from './fixture.mjs';
 
-test('study resumes across devices, original slides survive export, quizzes and reports work', { timeout: 150000 }, async context => {
+test('local study resumes after reload, original slides survive export, quizzes and reports work', { timeout: 150000 }, async context => {
   const vite = await createServer({ server: { host: '127.0.0.1', port: 0 } });
   await vite.listen();
   context.after(() => vite.close());
   const url = 'http://127.0.0.1:' + vite.httpServer.address().port;
-  const env = environment(url);
-  env.MINUTE_LIMIT = '180';
-  env.DAILY_LIMIT = '180';
-  const server = await listen(env);
-  context.after(server.close);
+  const key = 'fixture-gemini-key';
   const slidesCalled = [];
   let failPage = true;
-  const fetch = globalThis.fetch;
-  context.mock.method(globalThis, 'fetch', async (target, options) => {
-    if (!String(target).startsWith('https://generativelanguage.googleapis.com/')) return fetch(target, options);
-    if (String(target).includes('?')) return Response.json({ models: [
+  async function google(route) {
+    const request = route.request();
+    assert.equal(request.headers()['x-goog-api-key'], key);
+    assert.ok(!request.url().includes(key));
+    const reply = (data, status = 200, headers = {}) => route.fulfill({ json: data, status, headers });
+    if (request.method() === 'GET') return reply({ models: [
       { name: 'models/gemini-fixture', displayName: 'Fixture', supportedGenerationMethods: ['generateContent'] }
     ] });
-    const request = JSON.parse(options.body);
-    const prompt = request.contents[0].parts[0].text;
+    const payload = request.postDataJSON();
+    const prompt = payload.contents[0].parts[0].text;
     const slide = /slide (\d+) of 30/.exec(prompt);
     const quote = 'Mitochondria make ATP';
     const citation = { source: 'SOURCES-1', page: 1, quote };
@@ -44,9 +41,9 @@ test('study resumes across devices, original slides survive export, quizzes and 
       slidesCalled.push(index);
       if (index === 3 && failPage) {
         failPage = false;
-        return Response.json({}, { status: 429, headers: { 'Retry-After': '1' } });
+        return reply({}, 429, { 'Retry-After': '1' });
       }
-      assert.equal((await PDFDocument.load(Buffer.from(request.contents[0].parts[1].inline_data.data, 'base64'))).getPageCount(), 1);
+      assert.equal((await PDFDocument.load(Buffer.from(payload.contents[0].parts[1].inline_data.data, 'base64'))).getPageCount(), 1);
       value = { translation: 'تنتج الميتوكوندريا الطاقة ATP.', explanation: 'شرح مبسط للشريحة.', figures: 'مخطط يوضح إنتاج الطاقة.', important: 'ATP — أدينوسين ثلاثي الفوسفات' };
     } else if (prompt.includes('Analyze the instructor files')) {
       value = { requirements: [{ id: '1', rule: 'Mention ATP' }], sections: [{ id: 'slot-MAIN', title: 'Main' }] };
@@ -62,10 +59,10 @@ test('study resumes across devices, original slides survive export, quizzes and 
         options: ['Mitochondria', 'Nucleus'], correct: 0, modelAnswer: '', explanation: 'ATP synthesis', topic: 'Cell', citation
       }] };
     }
-    return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{
-      text: request.generationConfig.responseMimeType ? JSON.stringify(value) : '### Study notes\n\n**ATP** synthesis'
+    return reply({ candidates: [{ finishReason: 'STOP', content: { parts: [{
+      text: payload.generationConfig.responseMimeType ? JSON.stringify(value) : '### Study notes\n\n**ATP** synthesis'
     }] } }] });
-  });
+  }
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
     args: ['--no-sandbox']
@@ -81,17 +78,18 @@ test('study resumes across devices, original slides survive export, quizzes and 
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
-  async function login(tab) {
-    await tab.goto(url);
+  await page.route('https://generativelanguage.googleapis.com/**', google);
+  async function enterKey(tab) {
     await tab.locator('#openSettings').click();
-    await tab.locator('#endpoint').fill(server.url);
-    await tab.locator('#password').fill(password);
-    await tab.locator('#login').click();
-    await tab.locator('#model').locator('option').first().waitFor({ state: 'attached' });
-    await tab.locator('#closeSettings').click();
+    await tab.locator('#apiKey').fill(key);
+    await tab.locator('#profile button[type=submit]').click();
+    await tab.locator('#settings').waitFor({ state: 'hidden' });
+    const storage = await tab.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+    assert.ok(!storage.includes(key));
   }
   const status = page.locator('#notice');
-  await login(page);
+  await page.goto(url);
+  await enterKey(page);
   assert.equal(await page.locator('#tiles button').count(), 6);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await page.locator('#checks button').first().click();
@@ -101,11 +99,15 @@ test('study resumes across devices, original slides survive export, quizzes and 
   await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('Gemini'));
   assert.match(await status.textContent(), /Gemini/);
   assert.deepEqual(slidesCalled, [1, 2, 3]);
-  const tablet = await browser.newPage({ viewport: { width: 820, height: 1180 } });
-  tablet.on('pageerror', error => pageErrors.push(error.message));
-  await login(tablet);
+  const tablet = page;
+  await tablet.setViewportSize({ width: 820, height: 1180 });
+  await tablet.reload();
   assert.equal(await tablet.locator('#checks button').first().getAttribute('aria-pressed'), 'true');
   await tablet.locator('#tiles button').nth(0).click();
+  await tablet.locator('#resume').click();
+  await tablet.waitForFunction(() => document.querySelector('#notice').textContent.includes('مفتاح Gemini'));
+  assert.deepEqual(slidesCalled, [1, 2, 3]);
+  await enterKey(tablet);
   await tablet.locator('#resume').click();
   await tablet.locator('#output canvas').waitFor({ timeout: 95000 });
   assert.match(await tablet.locator('#jobStatus').textContent(), /30 \/ 30/);
@@ -172,6 +174,16 @@ test('study resumes across devices, original slides survive export, quizzes and 
   }
 
   await start(5, 'report');
+  await tablet.route('https://api.crossref.org/works/**', route => {
+    assert.equal(route.request().headers()['x-goog-api-key'], undefined);
+    return route.fulfill({ json: { message: {
+      DOI: '10.1234/example', title: ['Example ATP chapter'], 'container-title': ['Fixture Journal']
+    } } });
+  });
+  await tablet.locator('[name=sources]').setInputFiles({
+    name: 'chapter.txt', mimeType: 'text/plain',
+    buffer: Buffer.from('Example ATP chapter. Mitochondria make ATP. DOI: 10.1234/example')
+  });
   const zip = new JSZip();
   zip.file('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
   zip.file('_rels/.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
@@ -184,6 +196,7 @@ test('study resumes across devices, original slides survive export, quizzes and 
   const xml = await saved.file('word/document.xml').async('string');
   assert.match(xml, /تنتج الميتوكوندريا/);
   assert.match(xml, /<w:tbl>/);
+  assert.match(xml, /https:\/\/doi.org\/10.1234\/example/);
   assert.match(xml, /<w:b\/>/);
   const [reportPdf] = await Promise.all([tablet.waitForEvent('download'), tablet.getByRole('button', { name: 'تحميل PDF', exact: true }).click()]);
   assert.equal((await PDFDocument.load(readFileSync(await reportPdf.path()))).getPageCount(), 1);
@@ -195,5 +208,9 @@ test('study resumes across devices, original slides survive export, quizzes and 
   assert.equal(await tablet.locator('html').getAttribute('dir'), 'ltr');
   await tablet.getByRole('button', { name: 'Download Word', exact: true }).waitFor();
   assert.equal(await tablet.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await tablet.reload();
+  await tablet.locator('#tiles button').nth(5).click();
+  await tablet.locator('#resume').click();
+  await tablet.locator('.docx-preview').getByText('نص القسم بعد التعديل.', { exact: true }).waitFor();
   assert.deepEqual(pageErrors, []);
 });
