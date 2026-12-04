@@ -10,4 +10,4 @@ MINUTE_LIMIT = "6"
 [[d1_databases]]
 binding = "DB"
 database_name = "thaker-su"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "555d0f5a-3a35-4ddd-8e16-ba05fb14cce3"
