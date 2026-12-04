@@ -1,0 +1,13 @@
+name = "thaker-su"
+main = "backend/worker.mjs"
+compatibility_date = "2026-11-01"
+
+[vars]
+APP_ORIGIN = "https://sultan170017.github.io"
+DAILY_LIMIT = "60"
+MINUTE_LIMIT = "6"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "thaker-su"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"

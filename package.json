@@ -1,0 +1,37 @@
+{
+  "name": "thaker-su",
+  "version": "2.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test",
+    "build": "vite build",
+    "dev": "vite --host 0.0.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sultan170017/Thaker-Su.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/sultan170017/Thaker-Su/issues"
+  },
+  "homepage": "https://github.com/sultan170017/Thaker-Su#readme",
+  "dependencies": {
+    "docx-preview": "^0.4.1",
+    "dompurify": "^3.5.1",
+    "html2canvas": "^1.4.1",
+    "jszip": "^3.10.2",
+    "marked": "^18.4.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2",
+    "vite": "^8.4.1",
+    "wrangler": "^4.171.0"
+  },
+  "private": true
+}

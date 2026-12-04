@@ -1,3 +1,56 @@
-<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Study Hub</title><style>*{box-sizing:border-box}body{margin:0;background:#101522;color:#edf2ff;font:16px system-ui}main{max-width:1000px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center}h1{font-size:32px}button,input,textarea,select{font:inherit;color:inherit;background:#202b40;border:1px solid #394760;border-radius:10px;padding:12px}button{cursor:pointer}button:hover{border-color:#8ce2c5}section,article{background:#192234;border:1px solid #2c394e;border-radius:18px;padding:20px;margin:14px 0}#tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}#tiles button{text-align:right;min-height:145px;background:#192234;padding:20px}small,p{color:#aebbd0;line-height:1.7}strong{color:#8ce2c5}textarea{width:100%;min-height:140px}progress{width:100%;accent-color:#8ce2c5}#checks{display:flex;flex-wrap:wrap;gap:10px}#output{white-space:pre-wrap;line-height:1.8;overflow-wrap:anywhere}.primary{background:#8ce2c5;color:#10241e;font-weight:bold}label{display:block;margin:12px 0}input[type=file]{width:100%} [hidden]{display:none!important}</style><main><header><h1>Study <strong>Hub</strong></h1><button onclick="settings.showModal()">⚙ الإعدادات</button></header><p>مساحتك الجامعية — ذاكر بذكاء، وتابع تقدمك.</p><section><strong>رحلة الإنجاز</strong><label>عدد الشباتر <input id="count" type="number" min="1" max="100" value="6" style="width:85px"></label><progress id="bar" max="6" value="0"></progress><p id="status"></p><div id="checks"></div></section><div id="tiles"></div><section id="workspace" hidden><button onclick="workspace.hidden=true">رجوع للرئيسية</button><h2 id="heading"></h2><label>نوع المهمة <select id="mode"></select></label><label>الشباتر / المصادر (TXT أو PDF)<input id="sources" type="file" multiple accept=".txt,.md,.pdf,.csv"></label><label>الاختبارات السابقة / المتطلبات / القالب (PDF أو نص)<input id="refs" type="file" multiple accept=".txt,.md,.pdf,.csv"></label><label>تعليماتك أو النص<textarea id="instructions" placeholder="مثلاً: الإنجليزية ثم العربية، وركز على الكلمات الحمراء"></textarea></label><button class="primary" id="run">ابدأ</button> <button onclick="navigator.clipboard.writeText(output.textContent)">نسخ النتيجة</button> <button onclick="save()">حفظ النتيجة</button><article id="output" aria-live="polite"></article><div id="quiz"></div></section><dialog id="settings" style="background:#192234;color:#fff;border:1px solid #394760;border-radius:16px;max-width:90vw"><h2>ربط الذكاء الاصطناعي</h2><p>مفتاح Gemini API الخاص بك. الاستخدام حسب حصتك لدى المزود. المفتاح يبقى في ذاكرة الصفحة فقط.</p><input id="key" type="password" placeholder="API key"><label>النموذج <input id="model" value="gemini-2.5-flash"></label><button onclick="settings.close()">تم</button></dialog></main><script>
-const sections=[['📚','المذاكرة',['شرح وتلخيص','ترجمة ثنائية اللغة','بطاقات مراجعة']],['📝','الاختبارات السابقة',['حل الأسئلة','اختبرني من نفس الأسئلة']],['🧠','محاكاة الدكتور',['توليد اختبار بنفس الأسلوب']],['🔎','التحقق من التسريبات',['مطابقة الأسئلة بالشباتر']],['🎯','الاختبارات التدريبية',['اختبار تفاعلي']],['📄','التقارير الجامعية',['تنفيذ تقرير حسب المتطلبات']]];let current=0;const $=id=>document.getElementById(id);let done=JSON.parse(localStorage.getItem('studyDone')||'[]');count.value=localStorage.getItem('studyCount')||6;function progressUpdate(){let n=Math.max(1,Math.min(100,+count.value||1));done=done.filter(x=>x<=n);localStorage.setItem('studyCount',n);localStorage.setItem('studyDone',JSON.stringify(done));bar.max=n;bar.value=done.length;statusEl.textContent=`أنجزت ${done.length} من ${n} — ${Math.round(done.length/n*100)}%`;checks.replaceChildren();for(let i=1;i<=n;i++){let b=document.createElement('button');b.textContent=(done.includes(i)?'✓ ':'')+'شابتر '+i;b.onclick=()=>{done=done.includes(i)?done.filter(x=>x!==i):[...done,i];progressUpdate()};checks.append(b)}}const statusEl=$('status');count.onchange=progressUpdate;progressUpdate();sections.forEach((s,i)=>{let b=document.createElement('button');b.innerHTML=`<span style="font-size:28px">${s[0]}</span><h3>${s[1]}</h3><small>${s[2].join(' • ')}</small>`;b.onclick=()=>{current=i;heading.textContent=s[1];mode.replaceChildren(...s[2].map(x=>new Option(x,x)));workspace.hidden=false;output.textContent='';quiz.replaceChildren();workspace.scrollIntoView({behavior:'smooth'})};tiles.append(b)});async function parts(files,label){let p=[{text:label}];for(let f of files){if(f.size>15*1024*1024)throw Error('الملف أكبر من 15 MB');p.push({text:'اسم الملف: '+f.name});if(f.name.toLowerCase().endsWith('.pdf')){let data=await new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});p.push({inline_data:{mime_type:'application/pdf',data}})}else p.push({text:await f.text()})}return p}run.onclick=async()=>{if(!key.value){settings.showModal();return}run.disabled=true;output.textContent='جاري المعالجة…';quiz.replaceChildren();let interactive=/اختبرني|اختبار تفاعلي|توليد اختبار/.test(mode.value);try{let prompt=`أنت مساعد جامعي. المهمة: ${sections[current][1]} - ${mode.value}. اعتمد على الملفات المرفقة، لا تخترع مصادر أو صفحات، وضح ما لا يمكن التحقق منه. اذكر اسم الملف ورقم الصفحة عند الاستشهاد إن أمكن. في مطابقة التسريبات صنف كل سؤال: موجود أو غير موجود أو غير مؤكد مع الدليل. في التقارير التزم بالمتطلبات والقالب نصياً ولا تخترع مراجع. تعليمات المستخدم: ${instructions.value}. ${interactive?'أخرج JSON فقط على هيئة مصفوفة عناصر question, options (array of strings), correct (zero-based integer), explanation. لا تعرض الحل داخل السؤال.':''}`;let response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model.value)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key.value},body:JSON.stringify({contents:[{parts:[{text:prompt},...await parts(sources.files,'المصادر الدراسية'),...await parts(refs.files,'الاختبارات والمتطلبات')]}],generationConfig:interactive?{responseMimeType:'application/json'}:{}})});let data=await response.json();if(!response.ok)throw Error(data.error?.message||'فشل الاتصال');let result=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('');if(!result)throw Error('لم يرجع النموذج نتيجة');if(interactive){let qs=JSON.parse(result);if(!Array.isArray(qs)||!qs.length||qs.some(q=>!Array.isArray(q.options)||!Number.isInteger(q.correct)||q.correct<0||q.correct>=q.options.length))throw Error('صيغة الاختبار غير صالحة، أعد المحاولة');output.textContent='اختبار تفاعلي';showQuiz(qs)}else output.textContent=result}catch(e){output.textContent='تعذر التنفيذ: '+e.message}finally{run.disabled=false}};function showQuiz(qs){let i=0,score=0;function draw(){quiz.replaceChildren();if(i===qs.length){output.textContent=`النتيجة: ${score} / ${qs.length}`;return}let q=qs[i],h=document.createElement('h3');h.textContent=`${i+1}/${qs.length} — ${q.question}`;quiz.append(h);q.options.forEach((o,j)=>{let b=document.createElement('button');b.style.display='block';b.style.margin='8px 0';b.textContent=o;b.onclick=()=>{if(j===q.correct)score++;quiz.querySelectorAll('button').forEach(x=>x.disabled=true);let p=document.createElement('p');p.textContent=(j===q.correct?'✓ صحيح':'✗ الإجابة: '+q.options[q.correct])+' — '+q.explanation;quiz.append(p);let next=document.createElement('button');next.textContent='التالي';next.onclick=()=>{i++;draw()};quiz.append(next)};quiz.append(b)})}draw()}function save(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([output.textContent],{type:'text/plain;charset=utf-8'}));a.download='StudyHub-result.txt';a.click();URL.revokeObjectURL(a.href)}
-</script></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#101522">
+  <title>Thaker Su</title>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Thaker <strong>Su</strong></h1>
+      <div class="toolbar"><button id="language" type="button">English</button><button id="openSettings" type="button" data-i="settings"></button></div>
+    </header>
+    <section aria-labelledby="trackerTitle">
+      <h2 id="trackerTitle" data-i="tracker"></h2>
+      <label><span data-i="chapterCount"></span> <input id="count" type="number" min="1" max="100" value="6"></label>
+      <progress id="bar" aria-labelledby="trackerTitle" max="6" value="0"></progress>
+      <p id="trackStatus"></p>
+      <div id="checks" class="toolbar"></div>
+    </section>
+    <nav id="tiles" aria-label="Thaker Su"></nav>
+    <section id="workspace" hidden>
+      <h2 id="heading"></h2>
+      <form id="task">
+        <label><span data-i="mode"></span><select id="mode"></select></label>
+        <div id="fields"></div>
+        <div class="toolbar"><button class="primary" id="run" type="submit" data-i="run"></button><button id="resume" type="button" data-i="resume" hidden></button></div>
+      </form>
+      <div id="job" hidden>
+        <p id="jobStatus" role="status"></p>
+        <progress id="jobBar" aria-labelledby="jobStatus"></progress>
+      </div>
+      <p id="notice" role="status"></p>
+      <div id="actions" class="toolbar"></div>
+      <div id="output" aria-live="polite"></div>
+    </section>
+    <details id="history"><summary data-i="history"></summary><div id="historyList"></div></details>
+  </main>
+  <dialog id="settings">
+    <form id="profile">
+      <h2 data-i="settings"></h2>
+      <label><span data-i="endpoint"></span><input id="endpoint" type="url" placeholder="https://…workers.dev"></label>
+      <label id="passwordLabel"><span data-i="password"></span><input id="password" type="password" autocomplete="current-password"></label>
+      <div class="toolbar"><button id="login" class="primary" type="button" data-i="login"></button><button id="logout" type="button" data-i="logout" hidden></button></div>
+      <p id="account" role="status"></p>
+      <label><span data-i="model"></span><select id="model"></select></label>
+      <label><span data-i="student"></span><input id="student" autocomplete="name"></label>
+      <label><span data-i="studentId"></span><input id="studentId"></label>
+      <div class="toolbar"><button type="submit" data-i="save"></button><button type="button" id="closeSettings" data-i="close"></button></div>
+    </form>
+  </dialog>
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>
