@@ -5,7 +5,10 @@ import { extname, resolve } from 'node:path';
 const pdfResources = ['cmaps', 'standard_fonts', 'wasm', 'iccs'];
 
 export default defineConfig({
+  root: 'web',
   base: './',
+  publicDir: '../public',
+  build: { outDir: '../dist', emptyOutDir: true },
   plugins: [{
     name: 'pdf-rendering-resources',
     configureServer(server) {

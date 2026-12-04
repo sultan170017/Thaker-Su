@@ -87,7 +87,7 @@ npm run dev -- --port 3000
 ## النشر دون التأثير على النسخة الحالية
 
 1. اختبر الفرع `development/v2`. يجهز GitHub Actions نسخة الموقع وملف APK على الفرع دون النشر إلى Pages.
-2. اضبط مستودع GitHub على `Settings → Pages → Build and deployment → Source → GitHub Actions`. ينشر سير العمل من `main` بعد نجاح بناء الموقع وAndroid. يظل رابط Pages الحالي هو `https://sultan170017.github.io/Thaker-Su/`.
+2. مصدر Pages الحالي هو جذر فرع `main`. بعد نجاح CI، تُنسخ ملفات `dist/` المبنية إلى جذر `main` مع ملف `.nojekyll`، ويُرفع التغيير إلى GitHub. يبقى مصدر التطوير في `web/` و`src/`، وتعيد `npm run build` إنشاء `dist/`. يظل رابط Pages الحالي هو `https://sultan170017.github.io/Thaker-Su/`.
 3. افتح صفحة Actions واختر آخر بناء ناجح ثم نزّل الأثر `Thaker-Su-APK` وفكّه لتحصل على `Thaker-Su.apk`.
 
 تطبيق Android يفتح رابط GitHub Pages في نافذة مستقلة ويستخدم منتقي الملفات ونظام حفظ Android. يعمل تحميل تحديثات الموقع من الرابط نفسه. البناء الحالي يوقّع APK بمفتاح الاختبار من أدوات Android. للنشر بمفتاح دائم أو لتحديث ملفات APK المتعاقبة دون إزالتها، استخدم مفتاح توقيع خاصًا محفوظًا خارج المستودع. يتطلب الجهاز Android 6 أو أحدث وAndroid System WebView حديثًا.
