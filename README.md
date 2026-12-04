@@ -46,6 +46,16 @@ npm run dev
 
 الحد الافتراضي 6 طلبات Gemini في الدقيقة و60 يوميًا حسب UTC، ويمكن تعديله في `wrangler.toml`. يُحسب كل طلب وصل إلى حد الإرسال بما فيه طلب قد يرفضه Gemini. شاشة الإعدادات تعرض الاستهلاك. تسجل Worker رموز أخطاء عامة للواجهة دون ردود المزوّد أو بيانات سرية. تُحفظ الملفات والنتائج في D1 وتتبادل مع Gemini المواد اللازمة للطلب. راجع شروط التعامل مع البيانات في خطة Gemini المجانية قبل رفع موادك الخاصة.
 
+### نشر Worker الموجود باستخدام GitHub Actions
+
+يعمل سير **Deploy Thaker Su Worker** على فرع `development/v2` فقط. يحتاج Worker باسم `thaker-su` مُنشأ مسبقًا، وجداول D1 مهيأة، وربط القاعدة `DB`، والمتغيرات والأسرار مضبوطة من لوحة Cloudflare. يرفع السير إصدار Worker جديدًا ويحافظ على القيم الموجودة في اللوحة. لا ينشر GitHub Pages ولا يطبق مخطط D1.
+
+1. أضف `CLOUDFLARE_ACCOUNT_ID` و`CLOUDFLARE_API_TOKEN` إلى **Settings → Secrets and variables → Actions → Repository secrets** في GitHub. استخدم رمز API مخصصًا بصلاحية **Account → Workers Scripts → Edit** ومقيّدًا بحساب Cloudflare الذي يملك Worker.
+2. افتح أول تشغيل لسير **Deploy Thaker Su Worker** على فرع `development/v2`. إذا توقف بسبب غياب بيانات النشر، اختر **Re-run jobs → Re-run failed jobs** بعد إضافتها. يتيح GitHub زر **Run workflow** بعد توفر تعريف السير على الفرع الافتراضي، وعندها اختر فرع `development/v2`.
+3. بعد نجاح النشر، افحص **Deployments** في Cloudflare. يُفترض أن يعيد المسار `/api/usage` على عنوان Worker استجابة `401` و`{"error":"sign_in"}` قبل تسجيل الدخول.
+
+تبقى أسرار التطبيق، ومنها `GEMINI_API_KEY` و`PASSWORD_VERIFIER`، في Cloudflare فقط.
+
 ### اختبار محلي مع Worker
 
 استبدل معرّف D1 في إعدادك المحلي، واضبط أصل الواجهة محليًا إلى `http://localhost:3000`. ضع الأسرار في `.dev.vars` المحلي المتجاهل في Git. شغّل الخادم والواجهة في طرفيتين.
